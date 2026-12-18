@@ -24,9 +24,22 @@ export function ensureSchema() {
       subject     TEXT        NOT NULL,
       answers     TEXT        NOT NULL,
       score       INTEGER     NOT NULL,
-      created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+      started_at  TIMESTAMPTZ,
+      late        BOOLEAN     NOT NULL DEFAULT false
     )`;
+    await q`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ`;
+    await q`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS late BOOLEAN NOT NULL DEFAULT false`;
     await q`CREATE INDEX IF NOT EXISTS submissions_created_idx ON submissions (created_at DESC)`;
+    await q`CREATE TABLE IF NOT EXISTS exams (
+      name        TEXT        NOT NULL,
+      class_name  TEXT        NOT NULL DEFAULT '',
+      subject     TEXT        NOT NULL,
+      started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (name, class_name, subject)
+    )`;
+    // 같은 학생·과목의 중복 제출을 막는 보조 장치. 예전 데이터에 중복이 있으면 건너뜁니다.
+    try { await q`CREATE UNIQUE INDEX IF NOT EXISTS submissions_once ON submissions (name, class_name, subject)`; } catch {}
   })().catch((e) => { schemaReady = undefined; throw e; });
   return schemaReady;
 }
